@@ -10,7 +10,7 @@ import { ParserTableDefinition } from "../syncStrategy/types";
 import { SyncStrategyFactory } from "../syncStrategy/SyncStrategyFactory";
 
 
-const SQLSEAL_DATABASE_VERSION = 2;
+const SQLSEAL_DATABASE_VERSION = 3;
 
 export class Sync {
     private tableDefinitionsRepo: TableDefinitionsRepository;
