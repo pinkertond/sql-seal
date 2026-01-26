@@ -8,6 +8,7 @@ import { TableAliasesRepository } from "../repository/tableAliases";
 import { ConfigurationRepository } from "../repository/configuration";
 import { ParserTableDefinition } from "../syncStrategy/types";
 import { SyncStrategyFactory } from "../syncStrategy/SyncStrategyFactory";
+import { errorNotice } from "../../../utils/notice";
 
 
 const SQLSEAL_DATABASE_VERSION = 3;
@@ -89,16 +90,25 @@ export class Sync {
                 return
             }
             if (entry.file_hash !== file.stat.mtime.toString()) {
-                const syncObject = SyncStrategyFactory.getStrategy(entry, this.app)
-    
-                const { data, columns } = await syncObject.returnData()
-    
-                const tableName = entry.table_name
-                await this.db.createTable(tableName, columns)
-                await this.db.insertData(tableName, data)
-                await this.tableDefinitionsRepo.update(entry.id, { file_hash: file.stat.mtime.toString() })
-                this.bus.trigger('change::' + tableName)
-    
+                try {
+                    const syncObject = SyncStrategyFactory.getStrategy(entry, this.app)
+
+                    const { data, columns } = await syncObject.returnData()
+
+                    const tableName = entry.table_name
+                    await this.db.createTable(tableName, columns)
+                    await this.db.insertData(tableName, data)
+                    await this.tableDefinitionsRepo.update(entry.id, { file_hash: file.stat.mtime.toString() })
+                    this.bus.trigger('change::' + tableName)
+                } catch (err: any) {
+                    console.error('SQLSeal sync failed for', entry.source_file, err)
+                    // Show the error once to the user; don't block activation.
+                    errorNotice(`SQLSeal: failed to sync ${entry.source_file}: ${err?.message ?? err}`)
+                    // Mark as processed so we don't spam the log repeatedly for the same unchanged file.
+                    await this.tableDefinitionsRepo.update(entry.id, { file_hash: file.stat.mtime.toString() })
+                    continue
+                }
+
             }
         }
     }

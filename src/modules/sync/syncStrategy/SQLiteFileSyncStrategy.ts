@@ -45,7 +45,9 @@ export class SQLiteFileSyncStrategy extends ISyncStrategy {
             throw new Error(`File not found: ${this.def.source_file}`)
         }
         const binary = await this.app.vault.readBinary(file)
-        return new SQL.Database(Buffer.from(binary))
+        // Buffer is not available in Obsidian mobile; sql.js accepts Uint8Array directly
+        const bytes = binary instanceof ArrayBuffer ? new Uint8Array(binary) : new Uint8Array(binary as any)
+        return new SQL.Database(bytes)
     }
 
     async returnData() {

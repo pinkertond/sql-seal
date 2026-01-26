@@ -11,7 +11,9 @@ export class MemoryDatabase {
 
     async connect() {
         const binary = await this.file.vault.readBinary(this.file)
-        this.db = new this.sql.Database(Buffer.from(binary))
+        // Obsidian mobile (WebView) does not expose Node's Buffer, so use a typed array
+        const bytes = binary instanceof ArrayBuffer ? new Uint8Array(binary) : new Uint8Array(binary as any)
+        this.db = new this.sql.Database(bytes)
     }
 
     query<T = ParamsObject>(query: string, params: BindParams = null): { data: T[], columns: keyof T } {
