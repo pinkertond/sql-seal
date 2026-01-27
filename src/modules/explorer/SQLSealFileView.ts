@@ -83,6 +83,9 @@ export class SQLSealFileView extends TextFileView {
         } else if (fileExtension === 'sql' || fileExtension === 'sqlseal') {
             // Handle SQL text files
             await this.initializeSQLView();
+        } else if (fileExtension === 'duckdb') {
+            // Handle DuckDB files via vaultDb using TABLE file() queries
+            await this.initializeDuckDBView();
         }
     }
 
@@ -107,6 +110,15 @@ export class SQLSealFileView extends TextFileView {
 
         // Use file content as initial query, or default if empty
         const initialQuery = this.fileContent.trim() || DEFAULT_SQL_QUERY;
+        await this.render(initialQuery);
+    }
+
+    private async initializeDuckDBView() {
+        if (!this.file) return;
+        // Use the vault database adapter and construct a default query that references this file.
+        // If the database has a single table, SQLSeal will auto-detect it; otherwise it will ask to specify.
+        const filePath = this.file.path;
+        const initialQuery = `TABLE db = file([[${filePath}]])\nSELECT * FROM db LIMIT 10`;
         await this.render(initialQuery);
     }
 
@@ -228,7 +240,7 @@ export class SQLSealFileView extends TextFileView {
         if (!this.file) return;
         
         const ext = this.file.extension.toLowerCase();
-        if (ext === 'sqlite' || ext === 'db') {
+        if (ext === 'sqlite' || ext === 'db' || ext === 'duckdb') {
             console.warn('[SQLSeal] Prevented saving database file:', this.file.path);
             return; // Do not save database files
         }

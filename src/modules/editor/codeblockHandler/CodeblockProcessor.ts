@@ -13,6 +13,7 @@ import { transformQuery } from "../sql/sqlTransformer";
 import { registerObservers } from "../../../utils/registerObservers";
 import { Settings } from "../../settings/Settings";
 import { ModernCellParser } from "../../syntaxHighlight/cellParser/ModernCellParser";
+import { executeDuckDBQuery, DuckDBTableMapping } from "../../sync/syncStrategy/DuckDBDirectQuery";
 
 export class CodeblockProcessor extends MarkdownRenderChild {
 	registrator: OmnibusRegistrator;
@@ -119,6 +120,9 @@ export class CodeblockProcessor extends MarkdownRenderChild {
 			const registeredTablesForContext =
 				await this.sync.getTablesMappingForContext(this.sourceKey);
 
+			// Get detailed table info to check if we can use direct DuckDB queries
+			const detailedTableInfo = await this.sync.getDetailedTableInfo(this.sourceKey);
+
 			// Transforming Query
 			const res = this.tq(this.query, registeredTablesForContext);
 			const transformedQuery = res.sql;
@@ -152,18 +156,58 @@ export class CodeblockProcessor extends MarkdownRenderChild {
 				...this.ctx.frontmatter,
 			};
 
-
 			if (this.flags.explain) {
 				// Rendering explain
 				const result = await this.db.explain(transformedQuery, variables);
 				this.explainEl.textContent = result;
 			}
 
+			// Check if ALL referenced tables are from DuckDB files
+			const usedTables = res.mappedTables;
+			const builtInTables = ['files', 'tasks', 'tags'];
+			const nonBuiltInTables = usedTables.filter(t => !builtInTables.includes(t));
 			
-			const { data, columns } = (await this.db.select(
-				transformedQuery,
-				variables,
-			))!; // FIXME: check this
+			let allDuckDB = nonBuiltInTables.length > 0;
+			const duckdbMappings: DuckDBTableMapping[] = [];
+			
+			for (const alias of nonBuiltInTables) {
+				const info = detailedTableInfo.get(alias);
+				if (!info || info.extension !== 'duckdb') {
+					allDuckDB = false;
+					break;
+				}
+				
+				// Get absolute path to the DuckDB file
+				// @ts-ignore - accessing private API
+				const adapter = this.app.vault.adapter;
+				const basePath = adapter.basePath || '';
+				const fullPath = `${basePath}/${info.sourceFile}`;
+				
+				duckdbMappings.push({
+					alias,
+					filePath: fullPath,
+					tableName: info.arguments[1] || undefined // Second argument is the explicit table name
+				});
+			}
+
+			let data: Record<string, unknown>[];
+			let columns: { name: string; type?: string }[];
+
+			if (allDuckDB && duckdbMappings.length > 0) {
+				// Route directly to DuckDB - use original query with alias names
+				const result = await executeDuckDBQuery(this.query, duckdbMappings, this.app);
+				data = result.data;
+				columns = result.columns;
+			} else {
+				// Use SQLite (standard path)
+				const result = (await this.db.select(
+					transformedQuery,
+					variables,
+				))!;
+				data = result.data;
+				columns = result.columns;
+			}
+
 			this.renderer.render({
 				data,
 				columns,

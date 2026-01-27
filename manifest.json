@@ -1,7 +1,7 @@
 {
 	"id": "sqlseal-david-fork",
 	"name": "SQLSeal (David's Fork)",
-	"version": "0.39.1-david.1",
+	"version": "0.39.1-david.1 (Jan 26, 2026 9:57pm)",
 	"minAppVersion": "0.15.0",
 	"description": "Use SQL in your notes to query your vault files and CSV content. [Forked with custom modifications]",
 	"author": "hypersphere (forked by David)",

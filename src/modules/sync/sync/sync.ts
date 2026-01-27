@@ -154,6 +154,46 @@ export class Sync {
         }
     }
 
+    /**
+     * Get detailed table info for a context, including source file paths and extensions.
+     * Used to determine if we can route queries directly to DuckDB.
+     */
+    async getDetailedTableInfo(sourceFileName: string): Promise<Map<string, { tableName: string; sourceFile: string; extension: string; arguments: string[] }>> {
+        const tables = await this.tableMapLog.getByContext(sourceFileName) as { alias_name: string, table_name: string }[]
+        const result = new Map<string, { tableName: string; sourceFile: string; extension: string; arguments: string[] }>()
+        
+        for (const t of tables) {
+            const def = await this.tableDefinitionsRepo.getByTableName(t.table_name)
+            if (def) {
+                const ext = def.source_file.split('.').pop()?.toLowerCase() || ''
+                result.set(t.alias_name, {
+                    tableName: t.table_name,
+                    sourceFile: def.source_file,
+                    extension: ext,
+                    arguments: def.arguments || []
+                })
+            }
+        }
+        
+        // Add global tables
+        for (const [alias, tableName] of Object.entries(this.globalTablesMapping)) {
+            if (!result.has(alias)) {
+                const def = await this.tableDefinitionsRepo.getByTableName(tableName)
+                if (def) {
+                    const ext = def.source_file.split('.').pop()?.toLowerCase() || ''
+                    result.set(alias, {
+                        tableName,
+                        sourceFile: def.source_file,
+                        extension: ext,
+                        arguments: def.arguments || []
+                    })
+                }
+            }
+        }
+        
+        return result
+    }
+
     async generateTableName(fileName: string) {
         const hash = await FilepathHasher.sha256(fileName)
         return `file_${hash}`
@@ -171,10 +211,46 @@ export class Sync {
         if (!existingDefinition) {
             // This one is not registered yet, registering
             await this.registerFile(definition)
-            await this.syncFileByName(definition.source_file)
+            
+            // For DuckDB and other async strategies, sync immediately using the already-created syncObject
+            try {
+                const { data, columns } = await syncObject.returnData()
+                await this.db.createTable(definition.table_name, columns)
+                await this.db.insertData(definition.table_name, data)
+                
+                // Get file to update hash
+                const file = this.vault.getFileByPath(definition.source_file)
+                if (file) {
+                    await this.tableDefinitionsRepo.updateByRefreshId(definition.refresh_id, { file_hash: file.stat.mtime.toString() })
+                }
+                this.bus.trigger('change::' + definition.table_name)
+            } catch (err: any) {
+                console.error('SQLSeal sync failed for', definition.source_file, err)
+                errorNotice(`SQLSeal: failed to sync ${definition.source_file}: ${err?.message ?? err}`)
+            }
+            
             tableName = definition.table_name
         } else {
             tableName = existingDefinition.table_name
+            
+            // Check if the table actually exists in the database; if not, sync it
+            const tableExists = await this.db.tableExists(tableName)
+            if (!tableExists) {
+                try {
+                    const { data, columns } = await syncObject.returnData()
+                    await this.db.createTable(tableName, columns)
+                    await this.db.insertData(tableName, data)
+                    
+                    const file = this.vault.getFileByPath(existingDefinition.source_file)
+                    if (file) {
+                        await this.tableDefinitionsRepo.update(existingDefinition.id, { file_hash: file.stat.mtime.toString() })
+                    }
+                    this.bus.trigger('change::' + tableName)
+                } catch (err: any) {
+                    console.error('SQLSeal sync failed for', existingDefinition.source_file, err)
+                    errorNotice(`SQLSeal: failed to sync ${existingDefinition.source_file}: ${err?.message ?? err}`)
+                }
+            }
         }
 
         // TODO: THIS PART SHOULD BE REWRITTEN SOONish

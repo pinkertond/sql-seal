@@ -22,14 +22,14 @@ export class SettingsSQLControls extends SettingsControls {
 			}
 
 			// Register extensions when enabling
-			this.plugin.registerExtensions(['sql', 'sqlseal', 'sqlite', 'db'], SQLSEAL_FILE_VIEW);
+			this.plugin.registerExtensions(['sql', 'sqlseal', 'sqlite', 'db', 'duckdb'], SQLSEAL_FILE_VIEW);
 		}
 	}
 
 	unregister() {
 		this.app.workspace.detachLeavesOfType(SQLSEAL_FILE_VIEW);
 		(this.app as any).viewRegistry.unregisterExtensions([
-			'sql', 'sqlseal', 'sqlite', 'db'
+			'sql', 'sqlseal', 'sqlite', 'db', 'duckdb'
 		]);
 	}
 

@@ -8,13 +8,15 @@ import { ISyncStrategy } from "./abstractSyncStrategy";
 import { ParserTableDefinition } from "./types";
 import { FilepathHasher } from "../../../utils/hasher";
 import { sanitise } from "../../../utils/sanitiseColumn";
+import { normalizeFilePath } from "./normalizeFilePath";
 
 const DEFAULT_FILE_HASH = ''
 
 export class SQLiteFileSyncStrategy extends ISyncStrategy {
 
     static async fromParser(def: ParserTableDefinition, app: App): Promise<SQLiteFileSyncStrategy> {
-        const tableSourceFile = def.arguments[0]
+        // Normalize file path: strip [[]] if present for backwards compatibility
+        const tableSourceFile = normalizeFilePath(def.arguments[0])
 
         const path = app.metadataCache.getFirstLinkpathDest(tableSourceFile, def.sourceFile)
         if (!path) {

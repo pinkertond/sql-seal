@@ -96,6 +96,15 @@ export class SqlSealDatabase {
         return this.db?.getColumns(tableName)
     }
 
+    async tableExists(tableName: string): Promise<boolean> {
+        try {
+            const columns = await this.db?.getColumns(tableName)
+            return columns !== undefined && columns.length > 0
+        } catch {
+            return false
+        }
+    }
+
     async count(tableName: string) {
         const data = await this.db?.select(`SELECT COUNT(*) as count FROM ${tableName}`, {})
         return data?.data[0]['count']

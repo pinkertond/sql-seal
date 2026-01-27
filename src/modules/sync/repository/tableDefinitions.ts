@@ -103,4 +103,22 @@ export class TableDefinitionsRepository extends Repository {
             ...updateData
         }], 'id')
     }
+
+    async updateByRefreshId(refreshId: string, fields: Partial<TableDefinitionExternal>) {
+        const existing = await this.getByRefreshId(refreshId);
+        if (existing) {
+            await this.update(existing.id, fields);
+        }
+    }
+
+    async getByTableName(tableName: string): Promise<TableDefinition | null> {
+        const { data } = (await this.db.select(
+            `SELECT * FROM ${this.TABLE_NAME} WHERE table_name = @table_name`,
+            { table_name: tableName }
+        ))!
+        if (!data || data.length === 0) {
+            return null
+        }
+        return parseDbEntry(data[0] as TableDefinition)
+    }
 }
