@@ -1,10 +1,10 @@
 {
-	"id": "sqlseal",
-	"name": "SQLSeal",
-	"version": "0.39.1",
+	"id": "sqlseal-david-fork",
+	"name": "SQLSeal (David's Fork)",
+	"version": "0.39.1-david.1",
 	"minAppVersion": "0.15.0",
-	"description": "Use SQL in your notes to query your vault files and CSV content.",
-	"author": "hypersphere",
+	"description": "Use SQL in your notes to query your vault files and CSV content. [Forked with custom modifications]",
+	"author": "hypersphere (forked by David)",
 	"authorUrl": "https://hypersphere.blog/",
 	"fundingUrl": "ko-fi.com/hypersphere",
 	"isDesktopOnly": false

@@ -1,7 +1,7 @@
 {
-  "name": "sqlseal",
-  "version": "0.39.1",
-  "description": "A plugin for Obsidian that allows you to run SQL queries on your notes.",
+  "name": "sqlseal-david-fork",
+  "version": "0.39.1-david.1",
+  "description": "A plugin for Obsidian that allows you to run SQL queries on your notes. [David's Fork]",
   "main": "main.js",
   "scripts": {
     "dev": "node esbuild.config.mjs",
